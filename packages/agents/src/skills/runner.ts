@@ -249,9 +249,15 @@ function bashFiles(
  * object from the host bridge proxy (`__host`), and invoke it.
  */
 function scriptModule(source: string, request: SkillScriptRequest): string {
-  const runnableSource = stripStrayExports(
-    source.replace(/^\s*export\s+default\s+/m, "const __skillRun = ")
-  );
+  // Authors write `export default`; esbuild / compileSkillScript emit
+  // `export { run as default }`. Normalize both before wrapping — the latter
+  // is what dynamic sources (skills.r2()) serve, and they never set
+  // `precompiled`, so this must not rely on that flag.
+  const runnableSource = hasBundledDefaultExport(source)
+    ? rewriteBundledSource(source)
+    : stripStrayExports(
+        source.replace(/^\s*export\s+default\s+/m, "const __skillRun = ")
+      );
   const skillMeta = skillScriptContext(request).skill;
 
   return [
@@ -290,6 +296,11 @@ function scriptModule(source: string, request: SkillScriptRequest): string {
   ].join("\n");
 }
 
+/** esbuild / `compileSkillScript` form: `export { run as default }`. */
+function hasBundledDefaultExport(source: string): boolean {
+  return /export\s*\{[^}]*\bas\s+default\b[^}]*\}/m.test(source);
+}
+
 /**
  * Whether a script declares a default export, in either the raw author form
  * (`export default ...`) or the bundled form esbuild emits
@@ -297,8 +308,7 @@ function scriptModule(source: string, request: SkillScriptRequest): string {
  */
 function hasDefaultExport(source: string): boolean {
   return (
-    /^\s*export\s+default\s+/m.test(source) ||
-    /export\s*\{[^}]*\bas\s+default\b[^}]*\}/m.test(source)
+    /^\s*export\s+default\s+/m.test(source) || hasBundledDefaultExport(source)
   );
 }
 
@@ -358,14 +368,7 @@ async function prepareJavaScriptSource(
   // Plain single-file JavaScript runs as-is. Anything that needs compiling
   // (TypeScript, or a skill split across multiple modules) must be bundled
   // ahead of time — there is no runtime bundler to fall back to.
-  //
-  // `compileSkillScript` / esbuild emit `export { run as default }`. Dynamic
-  // sources such as `skills.r2()` do not currently propagate `precompiled`, so
-  // recognize that bundled form here and normalize it the same way.
   if (runtime === "javascript" && scriptFileCount === 1) {
-    if (/export\s*\{[^}]*\bas\s+default\b[^}]*\}/m.test(request.source)) {
-      return rewriteBundledSource(request.source);
-    }
     return request.source;
   }
 

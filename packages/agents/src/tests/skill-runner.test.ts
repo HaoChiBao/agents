@@ -198,9 +198,8 @@ export {
       loader: env.LOADER
     });
 
-    // skills.r2() loads compiled .js without setting `precompiled`. The runner
-    // must still normalize `export { run as default }` so the default export
-    // is not stripped by scriptModule.
+    // skills.r2() omits `precompiled`; scriptModule must still bind the
+    // esbuild default export.
     const source = `function format(text) {
   return text.toUpperCase();
 }
