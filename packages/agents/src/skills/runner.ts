@@ -341,15 +341,13 @@ async function prepareJavaScriptSource(
   runtime: "javascript" | "typescript"
 ): Promise<string> {
   // Skill scripts run directly in the sandbox; the runtime ships no in-Worker
-  // bundler. Precompiled entries (Agents Vite plugin / `compileSkillScript`)
-  // are already self-contained ESM — rewrite their esbuild default-export form
-  // here. Plain single-file JS is returned as-is; `scriptModule` handles both
-  // `export default` and `export { x as default }`.
+  // bundler. Precompiled entries skip the compile-required check below;
+  // `scriptModule` normalizes `export default` / `export { x as default }`.
   const entryPrecompiled = (request.resources ?? []).some(
     (resource) =>
       resource.path === request.path && resource.precompiled === true
   );
-  if (entryPrecompiled) return rewriteBundledSource(request.source);
+  if (entryPrecompiled) return request.source;
 
   // Count sibling script files to detect skills that span multiple modules.
   let scriptFileCount = 1;
