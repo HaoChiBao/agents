@@ -193,6 +193,45 @@ export {
     ).resolves.toBe("HELLO");
   });
 
+  it("runs compiled esbuild output without a precompiled flag (R2 / dynamic sources)", async () => {
+    const runner = skills.runner({
+      loader: env.LOADER
+    });
+
+    // skills.r2() loads compiled .js without setting `precompiled`. The runner
+    // must still normalize `export { run as default }` so the default export
+    // is not stripped by scriptModule.
+    const source = `function format(text) {
+  return text.toUpperCase();
+}
+async function run(input) {
+  return format(input.text);
+}
+export {
+  run as default
+};`;
+    await expect(
+      runner.run({
+        skill: {
+          name: "release-notes",
+          description: "Draft release notes.",
+          body: "Use the script."
+        },
+        path: "scripts/format.js",
+        input: { text: "hello" },
+        source,
+        resources: [
+          {
+            path: "scripts/format.js",
+            kind: "script",
+            encoding: "text",
+            content: source
+          }
+        ]
+      })
+    ).resolves.toBe("HELLO");
+  });
+
   it("runs a precompiled script that also has named exports alongside the default", async () => {
     const runner = skills.runner({
       loader: env.LOADER

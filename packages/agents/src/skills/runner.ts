@@ -358,7 +358,14 @@ async function prepareJavaScriptSource(
   // Plain single-file JavaScript runs as-is. Anything that needs compiling
   // (TypeScript, or a skill split across multiple modules) must be bundled
   // ahead of time — there is no runtime bundler to fall back to.
+  //
+  // `compileSkillScript` / esbuild emit `export { run as default }`. Dynamic
+  // sources such as `skills.r2()` do not currently propagate `precompiled`, so
+  // recognize that bundled form here and normalize it the same way.
   if (runtime === "javascript" && scriptFileCount === 1) {
+    if (/export\s*\{[^}]*\bas\s+default\b[^}]*\}/m.test(request.source)) {
+      return rewriteBundledSource(request.source);
+    }
     return request.source;
   }
 
