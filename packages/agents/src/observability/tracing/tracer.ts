@@ -164,6 +164,37 @@ export function withInvocationScope<T>(
   });
 }
 
+/**
+ * Selects a usable {@link SpanRuntime}.
+ *
+ * Workerd currently exports a truthy `cloudflare:workers` `tracing` object
+ * with `enterSpan` / `Span`, but not `startActiveSpan`. Nullish coalescing
+ * alone would accept that object and every span would throw.
+ */
+export function resolveSpanRuntime(tracing: unknown): SpanRuntime {
+  if (
+    typeof tracing === "object" &&
+    tracing !== null &&
+    typeof (tracing as SpanRuntime).startActiveSpan === "function"
+  ) {
+    return tracing as SpanRuntime;
+  }
+
+  return noopSpanRuntime;
+}
+
+const noopSpan: SpanWriter = {
+  isTraced: false,
+  setAttribute() {},
+  end() {}
+};
+
+const noopSpanRuntime: SpanRuntime = {
+  startActiveSpan(_name, run) {
+    return run(noopSpan);
+  }
+};
+
 /** Creates a tracer from a runtime span capability. */
 export function createTracer(runtime: SpanRuntime): AgentTracer {
   return new RuntimeTracer(runtime);

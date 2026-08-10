@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
+  createTracer,
+  resolveSpanRuntime,
   withInvocationScope,
   writeSpanAttributes
 } from "../../observability/tracing/tracer";
 import { deferred, RecordingTracer } from "./recording-tracer";
+
+describe("resolveSpanRuntime", () => {
+  it("falls back when tracing is truthy but lacks startActiveSpan", () => {
+    // Mirrors workerd's cloudflare:workers.tracing surface (enterSpan/Span,
+    // no startActiveSpan). Nullish coalescing would keep this object and
+    // createTracer would throw on every span.
+    const workerdLikeTracing = {
+      enterSpan() {},
+      Span: class {}
+    };
+
+    const tracer = createTracer(resolveSpanRuntime(workerdLikeTracing));
+
+    expect(() => tracer.withSpan("op", {}, () => 42)).not.toThrow();
+    expect(tracer.withSpan("op", {}, () => 42)).toBe(42);
+  });
+});
 
 describe("createTracer", () => {
   describe("withSpan (managed lifetime)", () => {
