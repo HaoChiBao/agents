@@ -22,6 +22,35 @@ describe("resolveSpanRuntime", () => {
     expect(() => tracer.withSpan("op", {}, () => 42)).not.toThrow();
     expect(tracer.withSpan("op", {}, () => 42)).toBe(42);
   });
+
+  it("falls back for nullish tracing", () => {
+    expect(resolveSpanRuntime(undefined).startActiveSpan("op", (s) => s.isTraced)).toBe(
+      false
+    );
+    expect(resolveSpanRuntime(null).startActiveSpan("op", (s) => s.isTraced)).toBe(
+      false
+    );
+  });
+
+  it("keeps a runtime that exposes startActiveSpan", () => {
+    const calls: string[] = [];
+    const runtime = {
+      startActiveSpan<T>(name: string, run: (span: { isTraced: boolean; setAttribute(): void; end(): void }) => T) {
+        calls.push(name);
+        return run({
+          isTraced: true,
+          setAttribute() {},
+          end() {}
+        });
+      }
+    };
+
+    expect(resolveSpanRuntime(runtime)).toBe(runtime);
+    expect(createTracer(resolveSpanRuntime(runtime)).withSpan("kept", {}, () => 7)).toBe(
+      7
+    );
+    expect(calls).toEqual(["kept"]);
+  });
 });
 
 describe("createTracer", () => {
